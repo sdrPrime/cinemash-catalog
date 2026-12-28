@@ -3,6 +3,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CINEMASH — Guess the Movie</title>
+<link rel="icon" type="image/png" href="./icon-192.png">
+<script src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js"></script>
+<script src="./assets/poki-bridge.js"></script>
 <script src="./assets/react.production.min.js"></script>
 <script src="./assets/react-dom.production.min.js"></script>
 <script src="./assets/dc-runtime.js"></script>
@@ -477,6 +480,10 @@ input[type=range]::-moz-range-thumb{width:24px;height:34px;background:var(--bh-t
 @keyframes bh-cut{0%{opacity:0}6%{opacity:1}100%{opacity:1}}
 @keyframes bh-bob{0%,100%{transform:translateY(0) translateZ(0)}50%{transform:translateY(-12px) translateZ(40px)}}
 @keyframes bh-turn{0%,18%{transform:rotate(-90deg)}55%,100%{transform:rotate(0deg)}}
+@media (max-height: 420px) {
+  .cm-game-topbar { padding: 4px 10px !important; }
+  .cm-key-btn { height: 24px !important; font-size: 11px !important; }
+}
 #bh-rotate{display:none}
 @media (orientation:landscape) and (max-height:560px) and (pointer:coarse) and (hover:none){#bh-rotate{display:flex}}
 </style>
@@ -776,7 +783,10 @@ input[type=range]::-moz-range-thumb{width:24px;height:34px;background:var(--bh-t
     <div style="font-size:13px;opacity:.75;margin-top:4px">{{ movieMeta }}</div>
     <div style="font-family:var(--font-heading);font-size:13px;letter-spacing:.5px;margin-top:8px">RUN SCORE {{ runScore }} · BEST {{ bestScore }}</div>
   </div>
-  <div style="display:flex;gap:10px;margin-top:16px">
+  <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
+    <sc-if value="{{ canRevive }}" hint-placeholder-val="{{ false }}">
+      <button style="flex:1;border:none;background:#ffe814;color:#1c0530;padding:14px 18px;text-align:left;font-family:var(--font-heading);font-weight:700;font-size:15px;cursor:pointer" sc-camel-on-click="{{ onRewardedRevive }}">Watch Ad · +1 Life</button>
+    </sc-if>
     <button style="flex:1;border:none;background:var(--color-accent);color:#fff;padding:14px 18px;text-align:left;font-family:var(--font-heading);font-weight:700;font-size:15px;cursor:pointer" style-hover="background:var(--color-accent-600)" sc-camel-on-click="{{ onRestart }}">Restart — Level 1</button>
     <button style="border:2px solid #fff;background:transparent;color:#fff;padding:14px 18px;text-align:left;font-family:var(--font-heading);font-weight:700;font-size:15px;cursor:pointer" style-hover="background:rgba(255,255,255,.15)" sc-camel-on-click="{{ onHome }}">Home</button>
   </div>
@@ -790,7 +800,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:34px;background:var(--bh-t
   <div style="font-family:var(--font-heading);font-weight:800;font-size:46px;line-height:.95;letter-spacing:-1px">KING OF {{ kingWord }}</div>
   <div style="font-size:13px;opacity:.85;margin-bottom:14px">One unbroken run. 150 pictures. Take a bow.</div>
   <div style="display:flex;gap:10px">
-    <button style="flex:1;border:none;background:var(--bh-paper);color:var(--color-text);padding:14px 18px;text-align:left;font-family:var(--font-heading);font-weight:700;font-size:15px;cursor:pointer" style-hover="background:var(--color-neutral-200)" sc-camel-on-click="{{ onPlay }}">Play again</button>
+    <button style="flex:1;border:none;background:var(--bh-paper);color:var(--color-text);padding:14px 18px;text-align:left;font-family:var(--font-heading);font-weight:700;font-size:15px;cursor:pointer" style-hover="background:var(--color-neutral-200)" sc-camel-on-click="{{ onPlayAgain }}">Play again</button>
     <button style="border:2px solid #fff;background:transparent;color:#fff;padding:14px 18px;text-align:left;font-family:var(--font-heading);font-weight:700;font-size:15px;cursor:pointer" style-hover="background:rgba(255,255,255,.15)" sc-camel-on-click="{{ onHome }}">Home</button>
   </div>
 </div>
@@ -1486,7 +1496,7 @@ class Component extends DCLogic {
     level: 1, movie: null, guessed: '', wrong: 0, timeLeft: 60,
     clueOpen: false, clueUsed: false, clue: null, cluesUsed: [], runScore: 0,
     solveOpen: false, solveText: '', used: [], phase: 'play', overReason: '',
-    best: +(localStorage.getItem('bh_best') || 0), bestScore: +(localStorage.getItem('bh_topScore') || 0),
+    best: (() => { try { return +(localStorage.getItem('bh_best') || 0); } catch (e) { return 0; } })(), bestScore: (() => { try { return +(localStorage.getItem('bh_topScore') || 0); } catch (e) { return 0; } })(), revivedThisRun: false,
     mode: 'solo',
     aMode: 'in', aName: '', aEmail: '', aPass: '', aAvatar: 0, aErr: '', boardTab: 0,
     tAud: 'f', tTo: '', tToNew: '', tMeDraft: '', tDiff: 1, tFilm: null, tQ: '', tLink: '', tShared: false,
@@ -1553,8 +1563,8 @@ class Component extends DCLogic {
     this.setState({ screen: 'profile', aErr: '', aPass: '' });
     this.beep(880, 0.12, 'sine', 0.07);
   }
-  seen = JSON.parse(localStorage.getItem('bh_seen') || '[]');
-  markSeen(t) { this.seen = [...this.seen.filter(x => x !== t), t].slice(-260); localStorage.setItem('bh_seen', JSON.stringify(this.seen)); }
+  seen = (() => { try { return JSON.parse(localStorage.getItem('bh_seen') || '[]'); } catch (e) { return []; } })();
+  markSeen(t) { this.seen = [...this.seen.filter(x => x !== t), t].slice(-260); try { localStorage.setItem('bh_seen', JSON.stringify(this.seen)); } catch (e) {} }
 
   dayKeyOf(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   dayKey() { return this.dayKeyOf(new Date()); }
@@ -1663,6 +1673,7 @@ class Component extends DCLogic {
     clearInterval(this._drip);
     this._drip = setInterval(() => {
       if (this.state.screen !== 'drip') { clearInterval(this._drip); this._drip = null; return; }
+      if (window.PokiBridge && window.PokiBridge.isInAd()) return;
       this.setState(st => ({ dripT: (st.dripT || 0) + 1 }));
     }, 1000);
   }
@@ -1772,6 +1783,7 @@ class Component extends DCLogic {
   componentDidMount() {
     this._iv = setInterval(() => this.tick(), 200);
     this._imp = setInterval(() => {
+      if (window.PokiBridge && window.PokiBridge.isInAd()) return;
       const s = this.state;
       if (s.screen === 'iClues' && s.iLeft > 0) this.setState({ iLeft: s.iLeft - 1 });
     }, 1000);
@@ -1790,15 +1802,24 @@ class Component extends DCLogic {
       });
     }, 800);
     this._kd = (e) => {
+      if (window.PokiBridge && window.PokiBridge.isInAd()) return;
       const s = this.state;
+      if (e.key === 'Escape' && s.screen === 'game' && s.phase === 'play') {
+        if (s.solveOpen) { this.setState({ solveOpen: false }); return; }
+        if (s.clueOpen) { this.setState({ clueOpen: false }); return; }
+        this.setState({ howTo: !s.howTo });
+        return;
+      }
       if (s.screen !== 'game' || s.phase !== 'play' || s.clueOpen || s.solveOpen || s.howTo) return;
       const ch = e.key.toUpperCase();
       if (ch.length === 1 && KEYCHARS.includes(ch)) this.guess(ch);
     };
     window.addEventListener('keydown', this._kd);
-    this._src = () => { this.buildMarquee(); this.forceUpdate(); };
+    this._src = () => { this.buildMarquee(); if (window.PokiBridge) window.PokiBridge.loadingFinished(); this.forceUpdate(); };
     window.addEventListener('bh:movies-ready', this._src);
     this.buildMarquee();
+    if ((window.BH_MOVIES || []).length > 0 && window.PokiBridge) window.PokiBridge.loadingFinished();
+    this._plf = setTimeout(() => { if (window.PokiBridge) window.PokiBridge.loadingFinished(); }, 300);
     const bindFB = (api) => {
       this.fb = api;
       this._fbErr = '';
@@ -1834,7 +1855,33 @@ class Component extends DCLogic {
       if (this.fb && this.fb.user && document.visibilityState === 'visible') this.fb.logActivity(1, 'min');
     }, 60000);
   }
-  componentWillUnmount() { clearInterval(this._iv); clearInterval(this._imp); clearInterval(this._fl); clearInterval(this._act); clearInterval(this._trs); window.removeEventListener('keydown', this._kd); window.removeEventListener('bh:movies-ready', this._src); }
+  isActiveGameplay() {
+    const s = this.state;
+    if (s.screen === 'game' && s.phase === 'play' && !s.clueOpen && !s.solveOpen && !s.howTo) return true;
+    if (s.screen === 'drip' && s.phase === 'play' && !s.howTo) return true;
+    if (s.screen === 'tPlay' && !s.tPreviewing && !s.howTo) return true;
+    if (s.screen === 'iClues' && !s.howTo) return true;
+    return false;
+  }
+  suspendAudio() {
+    this._adMuted = true;
+    try { if (this._ac && this._ac.state === 'running') this._ac.suspend(); } catch (e) {}
+  }
+  resumeAudio() {
+    this._adMuted = false;
+    try { if (this._ac && this._ac.state === 'suspended' && this.state.sound) this._ac.resume(); } catch (e) {}
+  }
+  pokiAudioOpts() {
+    return { onPause: () => this.suspendAudio(), onResume: () => this.resumeAudio() };
+  }
+  componentDidUpdate() {
+    if (window.PokiBridge) window.PokiBridge.syncGameplay(this.isActiveGameplay());
+  }
+  componentWillUnmount() {
+    clearInterval(this._iv); clearInterval(this._imp); clearInterval(this._fl); clearInterval(this._act); clearInterval(this._trs); clearTimeout(this._plf);
+    window.removeEventListener('keydown', this._kd); window.removeEventListener('bh:movies-ready', this._src);
+    if (window.PokiBridge) window.PokiBridge.syncGameplay(false);
+  }
 
   buildMarquee() {
     const M = window.BH_MOVIES || [];
@@ -1865,7 +1912,7 @@ class Component extends DCLogic {
   }
 
   beep(f, d = 0.09, type = 'square', vol = 0.05) {
-    if (!this.state.sound) return;
+    if (!this.state.sound || this._adMuted || (window.PokiBridge && window.PokiBridge.isInAd())) return;
     try {
       this._ac = this._ac || new (window.AudioContext || window.webkitAudioContext)();
       const o = this._ac.createOscillator(), g = this._ac.createGain();
@@ -1877,6 +1924,7 @@ class Component extends DCLogic {
   }
 
   tick() {
+    if (window.PokiBridge && window.PokiBridge.isInAd()) return;
     const s = this.state;
     if (s.screen !== 'game' || s.phase !== 'play' || s.clueOpen || s.howTo) return;
     const t = s.timeLeft - 0.2;
@@ -1934,11 +1982,11 @@ class Component extends DCLogic {
   win() {
     if (this.state.mode === 'daily') { this.dcOver(true); return; }
     const s = this.state, best = Math.max(s.best, s.level);
-    localStorage.setItem('bh_best', String(best));
+    try { localStorage.setItem('bh_best', String(best)); } catch (e) {}
     const lastLevelPts = this.levelPoints(s.cluesUsed.length);
     const runScore = s.runScore + lastLevelPts;
     const bestScore = Math.max(s.bestScore, runScore);
-    localStorage.setItem('bh_topScore', String(bestScore));
+    try { localStorage.setItem('bh_topScore', String(bestScore)); } catch (e) {}
     const solveT = Math.max(0.1, +(this.ts(s.level) - s.timeLeft).toFixed(1));
     const wk = this.weekKey();
     let weekScoreNow = 0;
@@ -2691,7 +2739,10 @@ class Component extends DCLogic {
       howToOpen: s.howTo, clueOpen: s.clueOpen, solveOpen: s.solveOpen,
       phaseWon: s.phase === 'won' && screenIs('game'),
       phaseRevealed: s.phase === 'revealed' && screenIs('game'),
-      onRestartLevel: () => this.startLevel(s.level),
+      onRestartLevel: () => {
+        const go = () => this.startLevel(s.level);
+        if (window.PokiBridge) window.PokiBridge.commercialBreak(go, this.pokiAudioOpts()); else go();
+      },
       runScore: s.runScore, bestScore: s.bestScore, lastLevelPts: s.lastLevelPts || 0,
       letterUnlockLv: this.letterUnlockLv(),
       clueModalIsDaily: s.mode === 'daily', clueModalIsSolo: s.mode !== 'daily',
@@ -2739,7 +2790,11 @@ class Component extends DCLogic {
         this.setState({ theme: next });
       },
       onToggleSound: () => { try { localStorage.setItem('bh_sound', s.sound ? '0' : '1'); } catch (er) {} this.setState({ sound: !s.sound }); },
-      onPlay: () => { this.bump(stx => { stx.plays = (stx.plays || 0) + 1; }); this.setState({ used: [], howTo: false, lives: this.lifeCount(), mode: 'solo', runScore: 0 }); this.startLevel(1); },
+      onPlay: () => { this.bump(stx => { stx.plays = (stx.plays || 0) + 1; }); this.setState({ used: [], howTo: false, lives: this.lifeCount(), mode: 'solo', runScore: 0, revivedThisRun: false }); this.startLevel(1); },
+      onPlayAgain: () => {
+        const go = () => { this.bump(stx => { stx.plays = (stx.plays || 0) + 1; }); this.setState({ used: [], howTo: false, lives: this.lifeCount(), mode: 'solo', runScore: 0, revivedThisRun: false }); this.startLevel(1); };
+        if (window.PokiBridge) window.PokiBridge.commercialBreak(go, this.pokiAudioOpts()); else go();
+      },
       onCustomize: () => this.setState({ screen: 'wizard', howTo: false }),
       soloPresetLabel: (s.industry === 'H' ? 'HOLLYWOOD' : 'BOLLYWOOD') + ' · ' + ({ E: 'EASY', M: 'MEDIUM', H: 'HARD' }[s.difficulty] || 'EASY'),
       soloPresetShort: s.industry === 'H' ? 'HOLLYWOOD' : 'BOLLYWOOD',
@@ -2777,7 +2832,7 @@ class Component extends DCLogic {
         this.setState({ yFrom: i === 0 ? w.min : Math.max(w.min, DECADES[i]), yTo: w.max });
       },
       onBack: () => this.setState({ screen: 'landing' }),
-      onStart: () => { this.bump(stx => { stx.plays = (stx.plays || 0) + 1; }); this.setState({ lives: this.lifeCount(), mode: 'solo', runScore: 0 }); if (this.fb && this.fb.user) this.fb.logActivity(0, 'solo'); this.setState({ used: [] }); this.startLevel(1); },
+      onStart: () => { this.bump(stx => { stx.plays = (stx.plays || 0) + 1; }); this.setState({ lives: this.lifeCount(), mode: 'solo', runScore: 0, revivedThisRun: false }); if (this.fb && this.fb.user) this.fb.logActivity(0, 'solo'); this.setState({ used: [] }); this.startLevel(1); },
       // game
       showLives: s.mode === 'solo',
       hearts: Array.from({ length: this.lifeCount() }, (_, i) => ({
@@ -2794,7 +2849,7 @@ class Component extends DCLogic {
         ? 'One heart left \u2014 lose it and the run is over.'
         : (s.lives || 0) + ' hearts left. Same level, new movie.',
       retryLabel: 'TRY LEVEL ' + (s.level || 1) + ' AGAIN \u2192',
-      onRetryLevel: () => { this.setState({ phase: 'play', overReason: '' }); this.startLevel(s.level || 1); },
+      onRetryLevel: () => { const go = () => this.startLevel(this.state.level); if (window.PokiBridge) window.PokiBridge.commercialBreak(go, this.pokiAudioOpts()); else go(); },
       level: s.level,
       hudLine: s.mode === 'daily' ? ('DAILY \u00B7 ' + this.langOf(s.industry)) : ('LEVEL ' + s.level),
       bigTime: secs >= 60 ? (Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0')) : String(secs),
@@ -2873,9 +2928,23 @@ class Component extends DCLogic {
       movieMeta: mv ? (mv.y + ' · ' + mv.g.join(' / ')) : '',
       milestone: s.level > 0 && s.level % 25 === 0 ? ' · MILESTONE' : (s.level === s.best && s.level > 1 ? ' · NEW BEST' : ''),
       nextLabel: s.level >= MAXLV ? 'Claim the crown \u2192' : ('Next \u2192 Level ' + (s.level + 1)),
-      onNext: () => s.level >= MAXLV ? this.setState({ screen: 'victory' }) : this.startLevel(s.level + 1),
+      onNext: () => {
+        if (s.level >= MAXLV) { this.setState({ screen: 'victory' }); return; }
+        const go = () => this.startLevel(s.level + 1);
+        if (window.PokiBridge) window.PokiBridge.commercialBreak(go, this.pokiAudioOpts()); else go();
+      },
       overReason: s.overReason,
-      onRestart: () => { this.bump(st => { st.plays = (st.plays || 0) + 1; }); this.setState({ used: [], lives: this.lifeCount(), mode: 'solo', runScore: 0 }); this.startLevel(1); },
+      canRevive: !!(window.PokiBridge && window.PokiBridge.isAvailable() && !s.revivedThisRun && s.mode === 'solo'),
+      onRewardedRevive: () => {
+        if (!window.PokiBridge) return;
+        window.PokiBridge.rewardedBreak((ok) => {
+          if (ok) { this.setState({ lives: 1, revivedThisRun: true }); this.startLevel(s.level); }
+        }, this.pokiAudioOpts());
+      },
+      onRestart: () => {
+        const go = () => { this.bump(st => { st.plays = (st.plays || 0) + 1; }); this.setState({ used: [], lives: this.lifeCount(), mode: 'solo', runScore: 0, revivedThisRun: false }); this.startLevel(1); };
+        if (window.PokiBridge) window.PokiBridge.commercialBreak(go, this.pokiAudioOpts()); else go();
+      },
       kingWord: word
     };
   }
