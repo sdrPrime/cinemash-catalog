@@ -3,6 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CINEMASH — Guess the Movie</title>
+<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+<script src="./assets/crazygames-bridge.js"></script>
 <script src="./assets/react.production.min.js"></script>
 <script src="./assets/react-dom.production.min.js"></script>
 <script src="./assets/dc-runtime.js"></script>
@@ -17,6 +19,47 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="CINEMASH">
 <style>/* CINEMASH core design tokens and responsive styles */
+
+/* Centered end-screen cards on widescreen; still fit short iframes and mobile portrait. */
+.cm-end {
+  position: absolute !important;
+  inset: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: clamp(10px, 3.2vh, 28px) clamp(12px, 3vw, 28px) !important;
+  background: #12061c !important;
+  box-sizing: border-box !important;
+  overflow: auto !important;
+  z-index: 6;
+}
+.cm-end-card {
+  width: min(500px, 100%);
+  max-width: 500px;
+  max-height: 100%;
+  overflow: auto;
+  box-sizing: border-box;
+  border: 3px solid #ffe814;
+  box-shadow: 8px 8px 0 rgba(0,0,0,.42);
+  padding: clamp(14px, 3vh, 26px) clamp(16px, 3vw, 26px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 8px;
+  color: #fff;
+}
+.cm-end-pink { background: var(--color-accent); color: #fff; }
+.cm-end-deep { background: var(--bh-deep); color: #fff; }
+.cm-end-daily { background: #1c0530; color: #fff; }
+.cm-end-card button { max-width: 100%; }
+@media (max-height: 560px) {
+  .cm-end-card { padding: 12px 16px; gap: 6px; }
+  .cm-end-card [style*="font-size:46px"],
+  .cm-end-card [style*="font-size:44px"],
+  .cm-end-card [style*="font-size:38px"],
+  .cm-end-card [style*="font-size:62px"] { font-size: 28px !important; }
+}
+
 html, body {
   -webkit-user-select: none;
   -moz-user-select: none;
@@ -333,8 +376,10 @@ textarea.input { min-height: 90px; resize: vertical; }
   var played=false;
   window.bhWelcomeTune=function(){
     if(played)return;played=true;
+    if(window.CGBridge&&window.CGBridge.isMuted())return;
     try{
       var ctx=new (window.AudioContext||window.webkitAudioContext)();
+      if(window.CGBridge&&window.CGBridge.trackContext)window.CGBridge.trackContext(ctx);
       var t=ctx.currentTime+.02;
       [[523.25,0,.14],[659.25,.12,.14],[783.99,.24,.14],[1046.5,.38,.3],[880,.62,.12],[1046.5,.74,.45]].forEach(function(n){
         var o=ctx.createOscillator(),g=ctx.createGain();
@@ -693,17 +738,20 @@ input[type=range]::-moz-range-thumb{width:24px;height:34px;background:var(--bh-t
 </sc-if>
 
 <sc-if value="{{ phaseWon }}" hint-placeholder-val="{{ false }}">
-<div data-screen-label="Level Clear" style="position:absolute;inset:0;background:var(--color-accent);color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:28px;gap:8px">
+<div data-screen-label="Level Clear" style="position:absolute;inset:0;background:var(--color-accent);color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:28px;gap:8px" class="cm-end">
+<div class="cm-end-card cm-end-pink">
   <div style="font-family:var(--font-heading);font-size:12px;letter-spacing:2px">LEVEL {{ level }} CLEAR{{ milestone }}</div>
   <div style="font-family:var(--font-heading);font-weight:800;font-size:38px;line-height:1;letter-spacing:-1px;text-wrap:pretty">{{ movieTitle }}</div>
   <div style="font-size:13px;opacity:.85">{{ movieMeta }}</div>
   <div style="font-family:var(--font-heading);font-size:13px;letter-spacing:.5px;margin-bottom:14px">+{{ lastLevelPts }} PTS · RUN SCORE {{ runScore }}</div>
   <button style="border:none;background:var(--bh-paper);color:var(--color-text);padding:14px 18px;text-align:left;font-family:var(--font-heading);font-weight:700;font-size:15px;cursor:pointer" style-hover="background:var(--color-neutral-200)" sc-camel-on-click="{{ onNext }}">{{ nextLabel }}</button>
 </div>
+</div>
 </sc-if>
 
 <sc-if value="{{ phaseRevealed }}" hint-placeholder-val="{{ false }}">
-<div data-screen-label="Out of Clues" style="position:absolute;inset:0;background:var(--bh-deep);color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:28px;gap:8px">
+<div data-screen-label="Out of Clues" style="position:absolute;inset:0;background:var(--bh-deep);color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:28px;gap:8px" class="cm-end">
+<div class="cm-end-card cm-end-deep">
   <div style="font-family:var(--font-heading);font-size:12px;letter-spacing:2px;color:var(--color-accent)">OUT OF CLUES · LEVEL {{ level }}</div>
   <div style="font-family:var(--font-heading);font-weight:800;font-size:34px;line-height:1.05;letter-spacing:-1px;text-wrap:pretty">{{ movieTitle }}</div>
   <div style="font-size:13px;opacity:.75">{{ movieMeta }}</div>
@@ -712,6 +760,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:34px;background:var(--bh-t
     <button style="flex:1;border:none;background:var(--color-accent);color:#fff;padding:14px 18px;text-align:left;font-family:var(--font-heading);font-weight:700;font-size:15px;cursor:pointer" style-hover="background:var(--color-accent-600)" sc-camel-on-click="{{ onRestartLevel }}">Restart level {{ level }} →</button>
     <button style="border:2px solid #fff;background:transparent;color:#fff;padding:14px 18px;text-align:left;font-family:var(--font-heading);font-weight:700;font-size:15px;cursor:pointer" style-hover="background:rgba(255,255,255,.15)" sc-camel-on-click="{{ onQuitRun }}">Quit run</button>
   </div>
+</div>
 </div>
 </sc-if>
 
@@ -769,7 +818,8 @@ input[type=range]::-moz-range-thumb{width:24px;height:34px;background:var(--bh-t
 </sc-if>
 
 <sc-if value="{{ isGameOver }}" hint-placeholder-val="{{ false }}">
-<div data-screen-label="Game Over" style="flex:1;background:var(--bh-deep);color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:28px;gap:8px">
+<div data-screen-label="Game Over" style="flex:1;background:var(--bh-deep);color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:28px;gap:8px" class="cm-end">
+<div class="cm-end-card cm-end-deep">
   <div style="font-family:var(--font-heading);font-weight:800;font-size:44px;line-height:1;letter-spacing:-1px">GAME OVER</div>
   <div style="font-size:13px;opacity:.75">{{ overReason }} at Level {{ level }}. The mountain resets to 1.</div>
   <div style="border-top:2px solid rgba(255,255,255,.25);margin-top:10px;padding-top:14px">
@@ -783,10 +833,12 @@ input[type=range]::-moz-range-thumb{width:24px;height:34px;background:var(--bh-t
     <button style="border:2px solid #fff;background:transparent;color:#fff;padding:14px 18px;text-align:left;font-family:var(--font-heading);font-weight:700;font-size:15px;cursor:pointer" style-hover="background:rgba(255,255,255,.15)" sc-camel-on-click="{{ onHome }}">Home</button>
   </div>
 </div>
+</div>
 </sc-if>
 
 <sc-if value="{{ isVictory }}" hint-placeholder-val="{{ false }}">
-<div data-screen-label="Victory" style="flex:1;background:var(--color-accent);color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:28px;gap:8px">
+<div data-screen-label="Victory" style="flex:1;background:var(--color-accent);color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:28px;gap:8px" class="cm-end">
+<div class="cm-end-card cm-end-pink">
   <div style="width:56px;height:34px;background:var(--bh-paper);clip-path:polygon(0 100%,0 20%,25% 55%,50% 0,75% 55%,100% 20%,100% 100%)"></div>
   <div style="font-family:var(--font-heading);font-size:12px;letter-spacing:2px;margin-top:10px">ALL 150 LEVELS CLEARED</div>
   <div style="font-family:var(--font-heading);font-weight:800;font-size:46px;line-height:.95;letter-spacing:-1px">KING OF {{ kingWord }}</div>
@@ -795,6 +847,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:34px;background:var(--bh-t
     <button style="flex:1;border:none;background:var(--bh-paper);color:var(--color-text);padding:14px 18px;text-align:left;font-family:var(--font-heading);font-weight:700;font-size:15px;cursor:pointer" style-hover="background:var(--color-neutral-200)" sc-camel-on-click="{{ onPlay }}">Play again</button>
     <button style="border:2px solid #fff;background:transparent;color:#fff;padding:14px 18px;text-align:left;font-family:var(--font-heading);font-weight:700;font-size:15px;cursor:pointer" style-hover="background:rgba(255,255,255,.15)" sc-camel-on-click="{{ onHome }}">Home</button>
   </div>
+</div>
 </div>
 </sc-if>
 
@@ -855,7 +908,8 @@ input[type=range]::-moz-range-thumb{width:24px;height:34px;background:var(--bh-t
 </sc-if>
 
 <sc-if value="{{ isDaily }}" hint-placeholder-val="{{ false }}">
-<div data-screen-label="Daily Result" style="flex:1;display:flex;flex-direction:column;min-height:0;background:#1c0530;color:#fff;overflow:auto">
+<div data-screen-label="Daily Result" style="flex:1;display:flex;flex-direction:column;min-height:0;background:#1c0530;color:#fff;overflow:auto" class="cm-end">
+<div class="cm-end-card cm-end-daily">
   <div style="display:flex;justify-content:space-between;align-items:center;padding:18px 20px 0;flex:none">
     <button class="btn btn-ghost" style="padding-left:0;color:#fff;white-space:nowrap;flex:none;font-family:var(--font-heading);font-size:13px" sc-camel-on-click="{{ onHome }}">← HOME</button>
     <span style="font-family:var(--font-heading);font-size:10px;letter-spacing:1.5px;color:#ffe814">{{ dcTrackLabel }}</span>
@@ -886,10 +940,12 @@ input[type=range]::-moz-range-thumb{width:24px;height:34px;background:var(--bh-t
     <span style="font-size:12px;opacity:.7">Next film in {{ dNext }}.</span>
   </div>
 </div>
+</div>
 </sc-if>
 
 <sc-if value="{{ isLifeLost }}" hint-placeholder-val="{{ false }}">
-<div data-screen-label="Life Lost" style="flex:1;display:flex;flex-direction:column;min-height:0;background:var(--bh-deep);color:#fff;padding:24px 22px;gap:12px;justify-content:center">
+<div data-screen-label="Life Lost" style="flex:1;display:flex;flex-direction:column;min-height:0;background:var(--bh-deep);color:#fff;padding:24px 22px;gap:12px;justify-content:center" class="cm-end">
+<div class="cm-end-card cm-end-deep">
   <div style="display:flex;gap:7px">
     <sc-for list="{{ hearts }}" as="hl" hint-placeholder-count="3"><div style="{{ hl.st }}"><svg width="13" height="13" sc-camel-view-box="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.35-10.2-9.03C.3 9.4 1.1 6 4.2 4.9c2.1-.75 4.2.1 5.4 2.1L12 9.5l2.4-2.5c1.2-2 3.3-2.85 5.4-2.1 3.1 1.1 3.9 4.5 2.4 7.07C19.5 16.65 12 21 12 21z"></path></svg></div></sc-for>
   </div>
@@ -902,6 +958,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:34px;background:var(--bh-t
   </div>
   <button style="margin-top:6px;border:none;background:var(--color-accent);color:#fff;padding:15px 18px;text-align:left;font-family:var(--font-heading);font-weight:800;font-size:16px;cursor:pointer" style-hover="background:var(--color-accent-600)" sc-camel-on-click="{{ onRetryLevel }}">{{ retryLabel }}</button>
   <button style="border:2px solid #fff;background:transparent;color:#fff;padding:12px 18px;text-align:left;font-family:var(--font-heading);font-weight:700;font-size:14px;cursor:pointer" style-hover="background:rgba(255,255,255,.15)" sc-camel-on-click="{{ onHome }}">Give up · Home</button>
+</div>
 </div>
 </sc-if>
 
@@ -1286,7 +1343,8 @@ input[type=range]::-moz-range-thumb{width:24px;height:34px;background:var(--bh-t
 </sc-if>
 
 <sc-if value="{{ isTrapResult }}" hint-placeholder-val="{{ false }}">
-<div data-screen-label="Trap Result" style="flex:1;display:flex;flex-direction:column;min-height:0;background:{{ tResBg }};color:{{ tResFg }};padding:26px 22px;gap:10px;justify-content:flex-end;overflow:auto">
+<div data-screen-label="Trap Result" style="flex:1;display:flex;flex-direction:column;min-height:0;background:{{ tResBg }};color:{{ tResFg }};padding:26px 22px;gap:10px;justify-content:flex-end;overflow:auto" class="cm-end">
+<div class="cm-end-card" style="background:{{ tResBg }};color:{{ tResFg }}">
   <div style="font-family:var(--font-heading);font-size:12px;letter-spacing:2px;color:{{ tResKick }}">{{ tResKicker }}</div>
   <div style="font-family:var(--font-heading);font-size:38px;line-height:.95;letter-spacing:-1px;text-wrap:pretty">{{ tFilmTitle }}</div>
   <div style="font-size:13px;font-weight:800;opacity:.85">{{ tFilmMeta }}</div>
@@ -1297,6 +1355,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:34px;background:var(--bh-t
   </div>
   <button sc-camel-on-click="{{ onTrapReceipt }}" style="width:100%;display:flex;align-items:center;justify-content:space-between;border:3px solid {{ tResFg }};background:{{ tResBtnBg }};color:{{ tResBtnFg }};padding:15px 14px;font-family:var(--font-heading);font-size:13px;text-align:left;cursor:pointer;margin-top:12px"><span>{{ tReceiptLabel }}</span><span>↩</span></button>
   <button sc-camel-on-click="{{ onHome }}" style="background:none;border:none;color:{{ tResFg }};font-family:var(--font-heading);font-size:11px;padding:4px 0 0;cursor:pointer;text-align:left;opacity:.8">← BACK TO HOME</button>
+</div>
 </div>
 </sc-if>
 
@@ -1438,7 +1497,8 @@ input[type=range]::-moz-range-thumb{width:24px;height:34px;background:var(--bh-t
 </sc-if>
 
 <sc-if value="{{ isImpResult }}" hint-placeholder-val="{{ false }}">
-<div data-screen-label="Imposter Result" style="flex:1;display:flex;flex-direction:column;min-height:0;background:{{ iResBg }};color:{{ iResFg }};padding:26px 22px;gap:10px;justify-content:flex-end;overflow:auto">
+<div data-screen-label="Imposter Result" style="flex:1;display:flex;flex-direction:column;min-height:0;background:{{ iResBg }};color:{{ iResFg }};padding:26px 22px;gap:10px;justify-content:flex-end;overflow:auto" class="cm-end">
+<div class="cm-end-card" style="background:{{ iResBg }};color:{{ iResFg }}">
   <div style="font-family:var(--font-heading);font-size:12px;letter-spacing:2px;color:{{ iResKick }}">{{ iResKicker }}</div>
   <div style="font-family:var(--font-heading);font-size:38px;line-height:.95;letter-spacing:-1px;text-wrap:pretty">{{ iResFilm }}</div>
   <div style="font-size:13px;font-weight:800;opacity:.85">{{ iResMeta }}</div>
@@ -1453,6 +1513,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:34px;background:var(--bh-t
   </div>
   <button sc-camel-on-click="{{ onIAgain }}" style="width:100%;display:flex;align-items:center;justify-content:space-between;border:3px solid {{ iResFg }};background:{{ iResBtnBg }};color:{{ iResBtnFg }};padding:15px 14px;font-family:var(--font-heading);font-size:13px;text-align:left;cursor:pointer;margin-top:12px"><span>SAME ROOM, NEW FILM</span><span>↻</span></button>
   <button sc-camel-on-click="{{ onHome }}" style="background:none;border:none;color:{{ iResFg }};font-family:var(--font-heading);font-size:11px;padding:4px 0 0;cursor:pointer;text-align:left;opacity:.8">← BACK TO HOME</button>
+</div>
 </div>
 </sc-if>
 
@@ -1801,6 +1862,7 @@ class Component extends DCLogic {
     this._src = () => { this.buildMarquee(); this.forceUpdate(); };
     window.addEventListener('bh:movies-ready', this._src);
     this.buildMarquee();
+    if (window.CGBridge) window.CGBridge.loadingStop();
     const bindFB = (api) => {
       this.fb = api;
       this._fbErr = '';
@@ -1836,7 +1898,27 @@ class Component extends DCLogic {
       if (this.fb && this.fb.user && document.visibilityState === 'visible') this.fb.logActivity(1, 'min');
     }, 60000);
   }
-  componentWillUnmount() { clearInterval(this._iv); clearInterval(this._imp); clearInterval(this._fl); clearInterval(this._act); clearInterval(this._trs); window.removeEventListener('keydown', this._kd); window.removeEventListener('bh:movies-ready', this._src); }
+  isActiveGameplay() {
+    const s = this.state;
+    if (s.howTo) return false;
+    if (s.screen === 'game' && s.phase === 'play' && !s.clueOpen && !s.solveOpen) return true;
+    if (s.screen === 'drip' && s.phase === 'play') return true;
+    if (s.screen === 'tPlay' && !s.tPreviewing) return true;
+    if (s.screen === 'iClues') return true;
+    return false;
+  }
+  componentDidUpdate() {
+    if (!window.CGBridge) return;
+    window.CGBridge.syncGameplay(this.isActiveGameplay());
+    const st = this.state;
+    const happy = (st.screen === 'game' && st.phase === 'won') || st.screen === 'victory';
+    if (happy && !this._cgHappy) {
+      this._cgHappy = true;
+      window.CGBridge.happytime();
+    }
+    if (!happy) this._cgHappy = false;
+  }
+  componentWillUnmount() { if (window.CGBridge) window.CGBridge.syncGameplay(false); clearInterval(this._iv); clearInterval(this._imp); clearInterval(this._fl); clearInterval(this._act); clearInterval(this._trs); window.removeEventListener('keydown', this._kd); window.removeEventListener('bh:movies-ready', this._src); }
 
   buildMarquee() {
     const M = window.BH_MOVIES || [];
@@ -1868,8 +1950,10 @@ class Component extends DCLogic {
 
   beep(f, d = 0.09, type = 'square', vol = 0.05) {
     if (!this.state.sound) return;
+    if (window.CGBridge && window.CGBridge.isMuted()) return;
     try {
       this._ac = this._ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (window.CGBridge && window.CGBridge.trackContext) window.CGBridge.trackContext(this._ac);
       const o = this._ac.createOscillator(), g = this._ac.createGain();
       o.type = type; o.frequency.value = f; g.gain.value = vol * this.state.vol * 2;
       o.connect(g); g.connect(this._ac.destination);
